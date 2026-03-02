@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Digital Folder V2 - {{ object.case_number }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'prospects:type_select' %}">Prospects</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'prospects:detail' object.pk %}">{{ object.case_number }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Digital Folder V2</li>
+  </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="mb-0">Digital Folder V2</h3>
+    <div class="small text-muted">Improved document workspace for {{ object.case_number }}</div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <div id="documentsPageRootV2" data-prospect-pk="{{ object.pk }}">
+      {% include 'prospects/_documents_content_v2.html' with docs=object.documents.all object=object %}
+    </div>
+  </div>
+</div>
+
+{% with all_tdm=object.tdm_documents.all %}
+{% if all_tdm %}
+<div class="card">
+  <div class="card-header fw-semibold py-2 d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-cloud-download me-1"></i> TDM Auto-Sync Documents <span class="badge bg-secondary ms-1">{{ all_tdm|length }}</span></span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span id="tdm-sync-status-v2" class="small text-muted"></span>
+      {% if tdm_last_sync %}<small class="text-muted fw-normal" style="font-size:.75rem;">Last synced {{ tdm_last_sync|date:"m/d/Y H:i" }}</small>{% endif %}
+      <button id="sync-tdm-btn-v2"
+              class="btn btn-outline-primary btn-sm"
+              data-sync-url="{% url 'prospects:tdm_sync' object.pk %}"
+              data-status-url="{% url 'prospects:tdm_sync_status' object.pk %}">
+        <i class="bi bi-arrow-repeat"></i> Sync TDM
+      </button>
+    </div>
+  </div>
+  <div class="card-body p-0">
+
+    {# Downloaded documents — always visible #}
+    <ul class="list-group list-group-flush">
+      {% for doc in all_tdm %}
+      {% if doc.is_downloaded %}
+      <li class="list-group-item py-2 px-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <a href="{% url 'prospects:tdm_document_open' object.pk doc.pk %}" target="_blank" rel="noopener"
+               class="fw-medium small link-primary link-underline-opacity-0 link-underline-opacity-100-hover">
+              <i class="bi bi-file-earmark-pdf me-1 text-danger"></i>{{ doc.title }}
+            </a>
+            {% if doc.filename %}<div class="text-muted" style="font-size:.78rem;">{{ doc.filename }}</div>{% endif %}
+          </div>
+          <div class="text-end text-nowrap ms-3">
+            <span class="badge bg-success mb-1">Downloaded</span>
+            <div class="text-muted" style="font-size:.75rem;">{{ doc.downloaded_at|date:"m/d/Y H:i" }}</div>
+          </div>
+        </div>
+      </li>
+      {% endif %}
+      {% endfor %}
+    </ul>
+
+    {# Not-downloaded documents — collapsed #}
+    <div class="accordion accordion-flush" id="tdmPendingAccordion">
+      <div class="accordion-item border-0">
+        <h2 class="accordion-header">
+          <button class="accordion-button collapsed py-2 px-3 small text-muted bg-light" type="button"
+                  data-bs-toggle="collapse" data-bs-target="#tdmPendingList" aria-expanded="false">
+            <i class="bi bi-hourglass-split me-2"></i> Not yet downloaded
+          </button>
+        </h2>
+        <div id="tdmPendingList" class="accordion-collapse collapse">
+          <ul class="list-group list-group-flush">
+            {% for doc in all_tdm %}
+            {% if not doc.is_downloaded %}
+            <li class="list-group-item py-2 px-3 small" id="tdm-doc-row-{{ doc.pk }}">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="fw-medium">{{ doc.title }}</div>
+                  {% if doc.filename %}<div class="text-muted" style="font-size:.78rem;">{{ doc.filename }}</div>{% endif %}
+                  <div class="text-muted" style="font-size:.75rem;">TDM date: {{ doc.doc_date|default:"-" }}</div>
+                </div>
+                <div class="text-end ms-3 d-flex flex-column align-items-end gap-1">
+                  {% if doc.is_auto_download %}
+                  <span class="badge bg-warning text-dark">Queued</span>
+                  {% else %}
+                  <span class="badge bg-light text-secondary border">Not tracked</span>
+                  {% endif %}
+                  {% if doc.download_error %}
+                  <div class="text-danger" style="font-size:.72rem;" title="{{ doc.download_error }}">
+                    <i class="bi bi-exclamation-circle"></i> Error
+                  </div>
+                  {% endif %}
+                  <div class="d-flex gap-1 mt-1" id="tdm-doc-actions-{{ doc.pk }}">
+                    <button class="btn btn-outline-secondary btn-sm tdm-doc-view-btn py-0 px-2"
+                            data-doc-pk="{{ doc.pk }}"
+                            data-trigger-url="{% url 'prospects:tdm_doc_view_trigger' object.pk doc.pk %}"
+                            data-status-url="{% url 'prospects:tdm_doc_view_status' object.pk doc.pk %}"
+                            data-file-url="{% url 'prospects:tdm_doc_view_file' object.pk doc.pk %}"
+                            style="font-size:.75rem;" title="Fetch and open PDF in browser (not saved)">
+                      <i class="bi bi-eye"></i> View
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm tdm-doc-dl-btn py-0 px-2"
+                            data-doc-pk="{{ doc.pk }}"
+                            data-trigger-url="{% url 'prospects:tdm_doc_download_trigger' object.pk doc.pk %}"
+                            data-status-url="{% url 'prospects:tdm_doc_download_status' object.pk doc.pk %}"
+                            style="font-size:.75rem;" title="Download PDF and save to Digital Folder">
+                      <i class="bi bi-download"></i> Download
+                    </button>
+                  </div>
+                  <div id="tdm-doc-status-{{ doc.pk }}" class="text-muted mt-1" style="font-size:.72rem;"></div>
+                </div>
+              </div>
+            </li>
+            {% endif %}
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endif %}
+{% endwith %}
+
+<script src="{% static 'js/prospect_documents_v2.js' %}"></script>
+<script>
+// Per-document View and Download handlers
+(function () {
+  'use strict';
+
+  function getCsrf() {
+    var m = document.cookie.match(/csrftoken=([^;]+)/);
+    return m ? m[1] : '';
+  }
+
+  function setDocStatus(docPk, msg, cls) {
+    var el = document.getElementById('tdm-doc-status-' + docPk);
+    if (!el) return;
+    el.className = cls || 'text-muted mt-1';
+    el.style.fontSize = '.72rem';
+    el.textContent = msg;
+  }
+
+  function setBtnsDisabled(docPk, disabled) {
+    var actionsEl = document.getElementById('tdm-doc-actions-' + docPk);
+    if (!actionsEl) return;
+    actionsEl.querySelectorAll('button').forEach(function (b) { b.disabled = disabled; });
+  }
+
+  function pollStatus(docPk, statusUrl, type, fileUrl, interval) {
+    setTimeout(function () {
+      fetch(statusUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data.state === 'running') {
+            setDocStatus(docPk, 'Fetching\u2026', 'text-info mt-1');
+            pollStatus(docPk, statusUrl, type, fileUrl, 2000);
+          } else if ((type === 'view' && data.state === 'ready') ||
+                     (type === 'download' && data.state === 'completed')) {
+            setBtnsDisabled(docPk, false);
+            if (type === 'view') {
+              setDocStatus(docPk, 'Opening\u2026', 'text-success mt-1');
+              window.open(fileUrl, '_blank', 'noopener');
+              setTimeout(function () { setDocStatus(docPk, '', ''); }, 3000);
+            } else {
+              setDocStatus(docPk, 'Downloaded! Reloading\u2026', 'text-success mt-1');
+              setTimeout(function () { window.location.reload(); }, 1000);
+            }
+          } else if (data.state === 'failed') {
+            setBtnsDisabled(docPk, false);
+            setDocStatus(docPk, '\u26a0 ' + (data.error || 'Failed'), 'text-danger mt-1');
+          } else {
+            pollStatus(docPk, statusUrl, type, fileUrl, 2000);
+          }
+        })
+        .catch(function () {
+          setBtnsDisabled(docPk, false);
+          setDocStatus(docPk, 'Status check failed.', 'text-danger mt-1');
+        });
+    }, interval);
+  }
+
+  function handleDocAction(btn, type) {
+    var docPk = btn.dataset.docPk;
+    var triggerUrl = btn.dataset.triggerUrl;
+    var statusUrl = btn.dataset.statusUrl;
+    var fileUrl = btn.dataset.fileUrl || '';
+
+    setBtnsDisabled(docPk, true);
+    setDocStatus(docPk, 'Starting\u2026', 'text-info mt-1');
+
+    fetch(triggerUrl, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCsrf(),
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.started) {
+          setDocStatus(docPk, 'Fetching\u2026', 'text-info mt-1');
+          pollStatus(docPk, statusUrl, type, fileUrl, 2000);
+        } else {
+          setBtnsDisabled(docPk, false);
+          setDocStatus(docPk, data.error || 'Could not start.', 'text-warning mt-1');
+        }
+      })
+      .catch(function () {
+        setBtnsDisabled(docPk, false);
+        setDocStatus(docPk, 'Request failed.', 'text-danger mt-1');
+      });
+  }
+
+  document.querySelectorAll('.tdm-doc-view-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { handleDocAction(btn, 'view'); });
+  });
+  document.querySelectorAll('.tdm-doc-dl-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { handleDocAction(btn, 'download'); });
+  });
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var btn = document.getElementById('sync-tdm-btn-v2');
+  if (!btn) return;
+
+  var statusEl = document.getElementById('tdm-sync-status-v2');
+
+  function getCsrf() {
+    var m = document.cookie.match(/csrftoken=([^;]+)/);
+    return m ? m[1] : '';
+  }
+
+  function setStatus(msg, cls) {
+    statusEl.className = 'small ' + (cls || 'text-muted');
+    statusEl.textContent = msg;
+  }
+
+  function resetBtn() {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Sync TDM';
+  }
+
+  function poll(statusUrl) {
+    fetch(statusUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.state === 'running') {
+          setStatus('Syncing\u2026', 'text-info');
+          setTimeout(function () { poll(statusUrl); }, 3000);
+        } else if (data.state === 'completed') {
+          var r = data.result || {};
+          var newDocs = r.new_docs || 0;
+          setStatus(
+            'Done \u2014 ' + newDocs + ' new, ' + (r.downloaded || 0) + ' downloaded',
+            newDocs > 0 ? 'text-success' : 'text-muted'
+          );
+          resetBtn();
+          // Reload the page so the updated doc list is visible
+          if (newDocs > 0 || r.downloaded > 0) {
+            setTimeout(function () { window.location.reload(); }, 1200);
+          }
+        } else if (data.state === 'failed') {
+          setStatus('Sync failed: ' + (data.error || 'unknown error'), 'text-danger');
+          resetBtn();
+        }
+      })
+      .catch(function () {
+        setStatus('Status check failed.', 'text-danger');
+        resetBtn();
+      });
+  }
+
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Syncing\u2026';
+    setStatus('Starting\u2026', 'text-info');
+
+    var syncUrl   = btn.dataset.syncUrl;
+    var statusUrl = btn.dataset.statusUrl;
+
+    fetch(syncUrl, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCsrf(),
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.started) {
+          poll(statusUrl);
+        } else {
+          setStatus(data.error || 'Could not start sync.', 'text-warning');
+          resetBtn();
+        }
+      })
+      .catch(function () {
+        setStatus('Request failed.', 'text-danger');
+        resetBtn();
+      });
+  });
+})();
+</script>
+{% endblock %}

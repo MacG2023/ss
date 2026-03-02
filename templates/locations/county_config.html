@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}County Configuration - {{ object.name }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col">
+            <div>
+                <a href="{% url 'locations:county_list' %}" class="text-decoration-none">
+                    <i class="fas fa-arrow-left"></i> Back to Counties
+                </a>
+            </div>
+            <h1 class="mt-2">County Configuration</h1>
+            <p class="text-muted">{{ object.name }}, {{ object.state.abbreviation }}</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-9">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Configuration Settings</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+
+                        <!-- Status -->
+                        <fieldset class="mb-4">
+                            <legend class="h6 mb-3">Status</legend>
+                            <div class="form-check">
+                                {{ form.is_active }}
+                                <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                    County is Active
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <!-- Platform Configuration -->
+                        <fieldset class="mb-4">
+                            <legend class="h6 mb-3">Platform Configuration</legend>
+                            
+                            <div class="mb-3">
+                                <label for="{{ form.platform.id_for_label }}" class="form-label">Primary Platform</label>
+                                {{ form.platform }}
+                                {% if form.platform.errors %}
+                                <div class="invalid-feedback d-block">{{ form.platform.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </fieldset>
+
+                        <!-- Data Source URLs -->
+                        <fieldset class="mb-4">
+                            <legend class="h6 mb-3">Data Source URLs</legend>
+
+                            <div class="mb-3 border rounded p-3">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="form-check form-switch mb-0 me-2">
+                                        <input class="form-check-input url-toggle" type="checkbox" role="switch"
+                                               id="enable_realtdm_url"
+                                               data-target="{{ form.realtdm_url.id_for_label }}"
+                                               {% if form.realtdm_url.value %}checked{% endif %}>
+                                    </div>
+                                    <label class="fw-semibold mb-0" for="enable_realtdm_url">RealTDM URL</label>
+                                </div>
+                                {{ form.realtdm_url }}
+                                {% if form.realtdm_url.errors %}
+                                <div class="invalid-feedback d-block">{{ form.realtdm_url.errors }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="mb-3 border rounded p-3">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="form-check form-switch mb-0 me-2">
+                                        <input class="form-check-input url-toggle" type="checkbox" role="switch"
+                                               id="enable_auction_calendar_url"
+                                               data-target="{{ form.auction_calendar_url.id_for_label }}"
+                                               {% if form.auction_calendar_url.value %}checked{% endif %}>
+                                    </div>
+                                    <label class="fw-semibold mb-0" for="enable_auction_calendar_url">Auction Calendar URL</label>
+                                </div>
+                                {{ form.auction_calendar_url }}
+                                {% if form.auction_calendar_url.errors %}
+                                <div class="invalid-feedback d-block">{{ form.auction_calendar_url.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </fieldset>
+
+                        <!-- Buttons -->
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Save Configuration
+                            </button>
+                            <a href="{% url 'locations:county_detail' object.pk %}" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Panel -->
+        <div class="col-lg-3">
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">County Information</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="mb-0">
+                        <dt class="text-muted">Name</dt>
+                        <dd>{{ object.name }}</dd>
+                        
+                        <dt class="text-muted">State</dt>
+                        <dd>{{ object.state.name }} ({{ object.state.abbreviation }})</dd>
+                        
+                        <dt class="text-muted">FIPS Code</dt>
+                        <dd>{{ object.fips_code|default:"—" }}</dd>
+                        
+                        <dt class="text-muted">Slug</dt>
+                        <dd><code>{{ object.slug }}</code></dd>
+                        
+                        <dt class="text-muted">Last Scraped</dt>
+                        <dd>
+                            {% if object.last_scraped %}
+                            {{ object.last_scraped|date:"M d, Y H:i" }}
+                            {% else %}
+                            Never
+                            {% endif %}
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Actions</h5>
+                </div>
+                <div class="card-body">
+                    <a href="{% url 'locations:county_detail' object.pk %}" class="btn btn-sm btn-outline-primary w-100 mb-2">
+                        <i class="fas fa-edit"></i> Edit County
+                    </a>
+                    <a href="{% url 'locations:county_delete' object.pk %}" class="btn btn-sm btn-outline-danger w-100">
+                        <i class="fas fa-trash"></i> Delete County
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    function applyToggle(checkbox) {
+        var field = document.getElementById(checkbox.dataset.target);
+        if (!field) return;
+        if (checkbox.checked) {
+            field.disabled = false;
+        } else {
+            field.value = '';
+            field.disabled = true;
+        }
+    }
+
+    document.querySelectorAll('.url-toggle').forEach(function (checkbox) {
+        applyToggle(checkbox);  // initialise on page load
+
+        checkbox.addEventListener('change', function () {
+            applyToggle(this);
+        });
+    });
+
+    // Before submit: re-enable disabled fields so the empty value is sent to the server
+    document.querySelector('form').addEventListener('submit', function () {
+        document.querySelectorAll('.url-toggle').forEach(function (checkbox) {
+            if (!checkbox.checked) {
+                var field = document.getElementById(checkbox.dataset.target);
+                if (field) field.disabled = false;
+            }
+        });
+    });
+}());
+</script>
+{% endblock %}

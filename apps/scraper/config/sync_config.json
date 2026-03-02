@@ -1,0 +1,13 @@
+{
+  "state": "",
+  "prospect_type": "",
+  "counties": [],
+  "auction_start_date": "2023-01-01",
+  "auction_end_date": "2025-01-01",
+  "case_numbers": [],
+  "skip_completed": false,
+  "retry_failed": true,
+  "dry_run": false,
+  "headless": true,
+  "output_file": "tdm_sync_output.md"
+}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             

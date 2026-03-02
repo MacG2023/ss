@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Scrape Jobs{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2>Scrape Jobs</h2>
+  <a href="{% url 'scraper:job_create' %}" class="btn btn-primary">New Job</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-auto">
+        <label class="form-label mb-0">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All</option>
+          {% for code, label in statuses %}
+            <option value="{{ code }}" {% if current_status == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+        <a href="{% url 'scraper:job_list' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-dark">
+        <tr>
+          <th>Job Name</th>
+          <th>Status</th>
+          <th class="text-end">Success Count</th>
+          <th class="text-end">Failed Count</th>
+          <th class="text-end">Runs</th>
+          <th>Last Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if grouped_jobs %}
+          {% for group in grouped_jobs %}
+          <tr>
+            <td class="fw-semibold">{{ group.name }}</td>
+            <td>
+              {% if group.status == "completed" %}
+                <span class="badge bg-success">Completed</span>
+              {% elif group.status == "running" %}
+                <span class="badge bg-warning text-dark">Running</span>
+              {% elif group.status == "failed" %}
+                <span class="badge bg-danger">Failed</span>
+              {% else %}
+                <span class="badge bg-secondary">Pending</span>
+              {% endif %}
+            </td>
+            <td class="text-end">{{ group.success_count }}</td>
+            <td class="text-end">{{ group.failed_count }}</td>
+            <td class="text-end">{{ group.total_jobs }}</td>
+            <td>{{ group.latest_created|date:"Y-m-d H:i" }}</td>
+            <td class="text-end">
+              {% if group.job_pk %}
+              <a href="{% url 'scraper:job_group_detail' group.job_pk %}" class="btn btn-sm btn-outline-primary">View</a>
+              {% if user.is_staff %}
+                <a href="{% url 'scraper:job_update' group.job_pk %}" class="btn btn-sm btn-outline-warning">Edit</a>
+                <a href="{% url 'scraper:job_delete' group.job_pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+              {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No jobs found.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
